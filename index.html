@@ -52,6 +52,8 @@
 
   <script>
     const html5QrCode = new Html5Qrcode("reader");
+    const params = new URLSearchParams(window.location.search);
+    const returnUrl = params.get("returnUrl") || "";
     let hasScanned = false;
 
     function startCamera() {
@@ -89,17 +91,32 @@
     }
 
     function sendBackToGAS(qrText) {
+      // กรณี Android / PC (ติดต่อหน้าต่างแม่ได้)
       if (window.opener && !window.opener.closed) {
         window.opener.postMessage({ type: "QR_SCANNED", code: qrText }, "*");
-        window.close();
-      } else {
-        alert("สแกนได้: " + qrText + "\n(ไม่พบหน้าต่างหลัก กรุณาคัดลอกค่าไปใช้งาน)");
+        setTimeout(() => window.close(), 300);
+        return;
       }
+
+      // กรณี iPhone / iOS (หรือ window.opener เป็น null) -> วิ่งกลับพร้อมแนบ ?qr=
+      if (returnUrl) {
+        const sep = returnUrl.includes("?") ? "&" : "?";
+        window.location.href = returnUrl + sep + "qr=" + encodeURIComponent(qrText);
+        return;
+      }
+
+      alert("สแกนได้: " + qrText + "\n(ไม่พบหน้าต่างหลัก กรุณาคัดลอกค่าไปใช้งาน)");
     }
 
     function closeScanner() {
       html5QrCode.stop().catch(() => {}).finally(() => {
-        window.close();
+        if (window.opener && !window.opener.closed) {
+          window.close();
+        } else if (returnUrl) {
+          window.location.href = returnUrl;
+        } else {
+          window.close();
+        }
       });
     }
 
